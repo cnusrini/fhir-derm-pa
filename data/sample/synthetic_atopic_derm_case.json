@@ -1,0 +1,9 @@
+{
+  "patient_id": "synthetic-atopic-001",
+  "as_of": "2025-02-01",
+  "gender": "unknown",
+  "diagnoses": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "L20.9"}],
+  "observations": [{"metric": "EASI", "value": 24.0, "measured_on": "2025-01-30"}],
+  "prior_trials": [{"rxnorm": "2590", "therapy_class": "topical_corticosteroid", "start": "2024-10-01", "end": "2024-11-15", "outcome": "failure"}],
+  "requested_therapy": {"rxnorm": "1876376", "dose": 300.0, "unit": "mg", "frequency": 1, "period_days": 14.0}
+}

@@ -1,0 +1,32 @@
+id: illustrative_psoriasis
+version: "1.0"
+description: "Synthetic demonstration only. Not a payer policy or treatment guideline."
+illustrative: true
+root: eligible
+rules:
+  eligible:
+    kind: all
+    children: [diagnosis, severity, topical]
+  diagnosis:
+    kind: diagnosis
+    system: http://hl7.org/fhir/sid/icd-10-cm
+    codes: [L40.0, L40.9]
+  severity:
+    kind: any
+    children: [bsa, pasi]
+  bsa:
+    kind: severity
+    metric: BSA
+    minimum: 10.0
+    max_age_days: 180
+  pasi:
+    kind: severity
+    metric: PASI
+    minimum: 10.0
+    max_age_days: 180
+  topical:
+    kind: trial
+    therapy_class: topical_corticosteroid
+    min_days: 28
+    min_count: 1
+    outcomes: [failure, intolerance]

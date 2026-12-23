@@ -1,0 +1,146 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:cbf086c0-510c-5f31-bf34-e931b57cb551",
+      "resource": {
+        "resourceType": "Patient",
+        "gender": "unknown",
+        "id": "cbf086c0-510c-5f31-bf34-e931b57cb551"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8493aea9-d12f-50a4-b83d-5a1819292746",
+      "resource": {
+        "resourceType": "Condition",
+        "subject": {
+          "reference": "urn:uuid:cbf086c0-510c-5f31-bf34-e931b57cb551"
+        },
+        "clinicalStatus": {
+          "coding": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+              "code": "active"
+            }
+          ]
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "http://hl7.org/fhir/sid/icd-10-cm",
+              "code": "L20.9"
+            }
+          ]
+        },
+        "id": "8493aea9-d12f-50a4-b83d-5a1819292746"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:8ce52bd4-f696-52df-9965-d95b7f7f9e0c",
+      "resource": {
+        "resourceType": "Observation",
+        "status": "final",
+        "subject": {
+          "reference": "urn:uuid:cbf086c0-510c-5f31-bf34-e931b57cb551"
+        },
+        "code": {
+          "coding": [
+            {
+              "system": "https://cnusrini.github.io/fhir-derm-pa/CodeSystem/severity",
+              "code": "EASI"
+            }
+          ]
+        },
+        "effectiveDateTime": "2025-01-30",
+        "valueQuantity": {
+          "value": 24.0,
+          "unit": "{score}",
+          "system": "http://unitsofmeasure.org",
+          "code": "{score}"
+        },
+        "id": "8ce52bd4-f696-52df-9965-d95b7f7f9e0c"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:2138b726-b456-5e1d-9cbd-ee71e0d9c6c1",
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "subject": {
+          "reference": "urn:uuid:cbf086c0-510c-5f31-bf34-e931b57cb551"
+        },
+        "status": "completed",
+        "effectivePeriod": {
+          "start": "2024-10-01",
+          "end": "2024-11-15"
+        },
+        "extension": [
+          {
+            "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/trial-outcome",
+            "valueCode": "failure"
+          },
+          {
+            "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/therapy-class",
+            "valueCode": "topical_corticosteroid"
+          },
+          {
+            "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/duration-days",
+            "valueInteger": 45
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+              "code": "2590"
+            }
+          ]
+        },
+        "id": "2138b726-b456-5e1d-9cbd-ee71e0d9c6c1"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:df28d69d-f521-5612-a310-d8f79ea9c3dc",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "status": "active",
+        "intent": "order",
+        "subject": {
+          "reference": "urn:uuid:cbf086c0-510c-5f31-bf34-e931b57cb551"
+        },
+        "authoredOn": "2025-02-01",
+        "dosageInstruction": [
+          {
+            "timing": {
+              "repeat": {
+                "frequency": 1,
+                "period": 14.0,
+                "periodUnit": "d"
+              }
+            },
+            "doseAndRate": [
+              {
+                "doseQuantity": {
+                  "value": 300.0,
+                  "unit": "mg",
+                  "system": "http://unitsofmeasure.org",
+                  "code": "mg"
+                }
+              }
+            ]
+          }
+        ],
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+              "code": "1876376"
+            }
+          ]
+        },
+        "id": "df28d69d-f521-5612-a310-d8f79ea9c3dc"
+      }
+    }
+  ],
+  "timestamp": "2025-02-01T00:00:00Z"
+}

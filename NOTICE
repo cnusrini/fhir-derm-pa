@@ -1,0 +1,21 @@
+fhir-derm-pa
+Copyright 2026 fhir-derm-pa contributors
+
+The file src/fhir_derm_pa/schemas/r4.schema.json is the unmodified HL7 FHIR
+R4 (4.0.1) JSON Schema, downloaded from:
+https://hl7.org/fhir/R4/fhir.schema.json.zip
+SHA-256 of the extracted file:
+2230406893b4cf002a4ee1e5e2bbeca22ac5d2d4931b3e9ef7b9594bbc376a01
+
+FHIR specification copyright 2011+ HL7; CC0 1.0 Universal:
+https://hl7.org/fhir/R4/license.html
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+The schema is included for offline structural validation, not as a modified
+FHIR specification. Third-party terminologies referenced by FHIR remain
+subject to their owners' terms. No full terminology dataset is bundled.
+
+HL7 and FHIR are registered trademarks of Health Level Seven International.
+Their use does not constitute endorsement by HL7.
+
+CODE_OF_CONDUCT.md is adapted from Contributor Covenant 2.1 (CC BY 4.0):
+https://www.contributor-covenant.org/version/2/1/code_of_conduct/
