@@ -12,6 +12,28 @@ Version **0.1.0** is an initial developer release. Outputs support preparation a
 review; they are not payer approvals or treatment recommendations. Claim/Coverage
 examples do not assert Da Vinci PAS profile conformance.
 
+## How it connects to a dermatologist's EMR
+
+The intended integration runs `fhir-derm-pa` locally on the clinic server, alongside
+the EMR's prescribing workflow. Bundle compilation, validation and policy evaluation
+run offline, without sending patient data to external cloud APIs.
+
+For example, when a dermatologist clicks **Prescribe Biologic** for a therapy such
+as Skyrizi, an EMR adapter could collect structured chart evidence and evaluate it
+against a reviewed policy graph. A green/amber badge on the prescribing screen
+could show:
+
+- **PA Ready — configured prerequisites met:** `AuditVerdict.status == "ready"`.
+- **Evidence needs review:** failed or unknown rule results identify prerequisites
+  needing attention, such as a missing severity assessment or treatment-trial
+  documentation, so the clinician can review the chart while the patient is present.
+
+This is an integration use case; the EMR adapter and prescribing-screen badge are
+not included in v0.1.0. The current library returns structured verdicts and node
+results. A `ready` verdict applies to the supplied policy graph, rather than all
+payer submission requirements. Electronic submission requires a separately
+implemented, validated EMR/ePA integration; the bundled policies are illustrative.
+
 ## Install from source
 
 ```bash
