@@ -2,15 +2,17 @@
 
 ## Branch workflow
 
-All development happens on `feature/<descriptive-name>` branches created from the
-latest `dev`. Merge verified feature work into `dev`. The repository owner handles
-the final merge from `dev` into `main`.
+All development happens on the single reusable `feature/emr-readme-context` branch.
+Synchronize it with the latest `dev` before starting work. Do not create additional
+feature branches unless the repository owner explicitly requests them. Merge
+verified feature work into `dev`. The repository owner handles the final merge
+from `dev` into `main`.
 
 ```bash
 git fetch origin
-git switch dev
-git pull --ff-only origin dev
-git switch -c feature/your-change
+git switch feature/emr-readme-context
+git pull --ff-only origin feature/emr-readme-context
+git merge origin/dev
 ```
 
 Push your feature branch and target `dev` for integration. Keep `main` reserved for
