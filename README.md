@@ -142,6 +142,61 @@ and/or `--pas-stubs` when building. Successful commands emit JSON only to stdout
 unless `-o` is used. Exit codes: `0` success/ready, `1` invalid validation report or
 non-ready policy verdict, `2` input/configuration/I/O error.
 
+## Repository structure
+
+```text
+fhir-derm-pa/
+├── .github/
+│   ├── ISSUE_TEMPLATE/             # Bug, feature and policy contribution templates
+│   └── workflows/
+│       ├── ci.yml                 # Platform/Python matrix and packaging checks
+│       └── docs.yml               # GitHub Pages documentation deployment
+├── data/
+│   └── sample/                    # Invented case inputs and generated R4/R5 bundles
+├── policies/
+│   ├── psoriasis_il17_il23_step_therapy.yaml
+│   └── atopic_dermatitis_biologic_step_therapy.yaml
+├── docs/
+│   ├── index.md
+│   ├── fhir_bundle_spec.md
+│   ├── ontology_validation.md
+│   ├── policy_authoring.md
+│   ├── anonymization.md
+│   └── api_reference.md
+├── paper/
+│   ├── paper.md                   # Initial software manuscript draft
+│   ├── paper.bib
+│   └── figures/
+│       └── bundle_validation_pipeline.png
+├── scripts/
+│   ├── generate_samples.py        # Rebuild deterministic synthetic bundles
+│   └── check_distribution.py      # Verify SPDX headers and archive contents
+├── src/
+│   └── fhir_derm_pa/
+│       ├── __init__.py            # Public API exports
+│       ├── models.py              # Strict clinical inputs and reports
+│       ├── builder.py             # Linked FHIR R4/R5 bundle construction
+│       ├── validator.py           # Structural and supported semantic checks
+│       ├── terminology.py         # Canonical systems and explicit local bindings
+│       ├── step_therapy.py        # YAML graph loading and readiness evaluation
+│       ├── anonymizer.py          # Conservative coded-field privacy projection
+│       ├── cli.py                 # Local JSON command-line workflows
+│       ├── exceptions.py
+│       ├── py.typed               # Typed-package marker
+│       └── schemas/
+│           └── r4.schema.json     # Bundled HL7 R4 schema for offline validation
+├── tests/                         # Offline regression tests and synthetic fixtures
+├── AGENTS.md                      # Single-feature-branch development workflow
+├── CONTRIBUTING.md
+├── CODE_OF_CONDUCT.md
+├── LICENSE                        # Apache-2.0
+├── NOTICE                         # Third-party schema attribution
+├── REQUIREMENTS.md
+├── README.md
+├── mkdocs.yml
+└── pyproject.toml                 # Packaging, dependencies and quality-check settings
+```
+
 ## Architecture
 
 | Component | Responsibility |
