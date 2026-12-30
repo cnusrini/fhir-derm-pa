@@ -331,11 +331,11 @@ class SemanticValidator:
                     r.get("status") != "active" or r.get("intent") != "order"
                 ):
                     issue("request-status", path, "Readiness requires an active medication order")
-                if kind == "MedicationRequest" and r.get("doNotPerform") is True:
+                if kind == "MedicationRequest" and r.get("doNotPerform", False) is not False:
                     issue(
                         "request-prohibited",
                         path,
-                        "A doNotPerform order cannot establish readiness",
+                        "Readiness requires doNotPerform to be absent or boolean false",
                     )
                 codes = concept(r).get("coding", [])
                 rx_codes = [

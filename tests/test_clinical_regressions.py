@@ -82,6 +82,14 @@ def test_prohibited_order(case, engine, version, prohibited):
     assert any(i.code == "request-prohibited" for i in verdict.diagnostics) == prohibited
 
 
+@pytest.mark.parametrize("version", ["R4", "R5"])
+@pytest.mark.parametrize("value", [1, 0, "true", "false"])
+def test_nonboolean_prohibition_flags_cannot_be_coerced_to_ready(case, engine, version, value):
+    bundle = BundleBuilder(version).build(case)
+    resource(bundle, "MedicationRequest")["doNotPerform"] = value
+    assert engine.evaluate_bundle(bundle, SemanticValidator(version)).status == "invalid"
+
+
 def add_resource(bundle, label, value):
     bundle["entry"].append(
         {

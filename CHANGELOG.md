@@ -15,7 +15,8 @@
   a labelled adult maintenance example of 300 mg every 28 days; bundles regenerated.
 - Only active, confirmed diagnoses qualify. Refuted, entered-in-error, unconfirmed,
   provisional, missing or conflicting verification evidence cannot establish readiness.
-- MedicationRequest `doNotPerform: true` blocks readiness.
+- MedicationRequest `doNotPerform: true` blocks readiness. Non-boolean flag values
+  are invalid rather than silently coerced by the FHIR model library.
 - Structurally valid unrelated chart records are ignored with warnings; malformed
   FHIR, unresolved references, mixed patients and ambiguous orders remain errors.
 - Policies explicitly accept ICD-10-CM or SNOMED CT alternatives. Diagnosis syntax
