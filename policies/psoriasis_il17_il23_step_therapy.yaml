@@ -1,19 +1,25 @@
 id: illustrative_psoriasis
-version: "1.0"
-description: "Synthetic demonstration only. Not a payer policy or treatment guideline."
+version: '1.1'
+description: Synthetic demonstration only. Not a payer policy or treatment guideline.
 illustrative: true
 root: eligible
 rules:
   eligible:
     kind: all
-    children: [diagnosis, severity, topical]
+    children:
+    - diagnosis
+    - severity
+    - topical
   diagnosis:
-    kind: diagnosis
-    system: http://hl7.org/fhir/sid/icd-10-cm
-    codes: [L40.0, L40.9]
+    kind: any
+    children:
+    - diagnosis_icd10
+    - diagnosis_snomed
   severity:
     kind: any
-    children: [bsa, pasi]
+    children:
+    - bsa
+    - pasi
   bsa:
     kind: severity
     metric: BSA
@@ -29,4 +35,18 @@ rules:
     therapy_class: topical_corticosteroid
     min_days: 28
     min_count: 1
-    outcomes: [failure, intolerance]
+    outcomes:
+    - failure
+    - intolerance
+    max_age_days: 365
+  diagnosis_icd10:
+    kind: diagnosis
+    system: http://hl7.org/fhir/sid/icd-10-cm
+    codes:
+    - L40.0
+    - L40.9
+  diagnosis_snomed:
+    kind: diagnosis
+    system: http://snomed.info/sct
+    codes:
+    - '9014002'

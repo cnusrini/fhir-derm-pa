@@ -117,7 +117,7 @@ def test_missing_trials(case_data):
 def test_no_duplicate_medication_count(case_data):
     trials = case_data["prior_trials"] * 2
     engine = single({"kind": "trial", "therapy_class": "topical_corticosteroid", "min_count": 2})
-    assert engine.evaluate(changed(case_data, prior_trials=trials)).status == "not_ready"
+    assert engine.evaluate(changed(case_data, prior_trials=trials)).status == "insufficient_data"
 
 
 @pytest.mark.parametrize(
@@ -238,7 +238,9 @@ def test_unusable_evidence(engine, bundle, change):
         resource(bundle, "Observation")["effectiveDateTime"] = "2026-01-01"
     else:
         trial = resource(bundle, "MedicationStatement")
-        trial["extension"] = []
+        trial["extension"] = [
+            e for e in trial["extension"] if not e["url"].endswith("therapy-class")
+        ]
     assert engine.evaluate_bundle(bundle).status == "invalid"
 
 

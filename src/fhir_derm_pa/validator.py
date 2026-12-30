@@ -10,12 +10,24 @@ from functools import lru_cache
 from importlib import resources
 from typing import Any, cast
 
+from fhir.resources import get_fhir_model_class
 from fhir.resources.bundle import Bundle as R5Bundle
+from fhir.resources.resource import Resource as R5Resource
 from jsonschema import Draft6Validator
 from pydantic import ValidationError
 
 from .models import FHIRVersion, ValidationIssue, ValidationReport
-from .terminology import DIAGNOSES, EXT, LIMITS, LOCAL, LOINC, RXNORM, UCUM
+from .terminology import (
+    CONDITION_CLINICAL,
+    CONDITION_VERIFICATION,
+    EXT,
+    LIMITS,
+    LOCAL,
+    LOINC,
+    RXNORM,
+    UCUM,
+    diagnosis_code_valid,
+)
 
 SUPPORTED = {
     "Patient",
@@ -48,6 +60,17 @@ def _r4_schema() -> dict[str, Any]:
             .read_text(encoding="utf-8")
         ),
     )
+
+
+@lru_cache(maxsize=512)
+def _known_resource(kind: str, version: FHIRVersion) -> bool:
+    if version == "R4":
+        definition = _r4_schema()["definitions"].get(kind, {})
+        return bool(definition.get("properties", {}).get("resourceType", {}).get("const") == kind)
+    try:
+        return issubclass(get_fhir_model_class(kind), R5Resource)
+    except ValueError:
+        return False
 
 
 def _contains_null(value: Any) -> bool:
@@ -88,6 +111,29 @@ def extensions(resource: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def eligible_condition(resource: dict[str, Any]) -> bool:
+    """Require unambiguous canonical active and confirmed status assertions."""
+
+    def codes(field: str, system: str) -> set[str]:
+        return {
+            c.get("code", "")
+            for c in resource.get(field, {}).get("coding", [])
+            if c.get("system") == system
+        }
+
+    return codes("clinicalStatus", CONDITION_CLINICAL) == {"active"} and codes(
+        "verificationStatus", CONDITION_VERIFICATION
+    ) == {"confirmed"}
+
+
+def trial_candidate(resource: dict[str, Any]) -> bool:
+    """Only explicitly marked, completed trial records enter trial validation."""
+    return resource.get("status") in {"completed", "recorded"} and any(
+        e.get("url") in {EXT + key for key in ("therapy-class", "trial-outcome", "duration-days")}
+        for e in resource.get("extension", [])
+    )
+
+
 class SemanticValidator:
     """Validate a closed, one-patient readiness bundle.
 
@@ -123,6 +169,14 @@ class SemanticValidator:
                 found.update(m for m, c in self.loinc_bindings.items() if c == item.get("code"))
         return next(iter(found)) if len(found) == 1 else None
 
+    def severity_candidate(self, resource: dict[str, Any]) -> bool:
+        """Recognize owned severity codes, including malformed/conflicting assertions."""
+        return any(
+            c.get("system") == LOCAL
+            or (c.get("system") == LOINC and c.get("code") in self.loinc_bindings.values())
+            for c in resource.get("code", {}).get("coding", [])
+        )
+
     def validate(self, bundle: Any) -> ValidationReport:
         """Return diagnostics without mutating input or querying a server."""
         report = ValidationReport(fhir_version=self.fhir_version)
@@ -150,7 +204,7 @@ class SemanticValidator:
             if (
                 not isinstance(resource, dict)
                 or not isinstance(resource.get("resourceType"), str)
-                or resource["resourceType"] not in SUPPORTED
+                or not _known_resource(resource["resourceType"], self.fhir_version)
             ):
                 issue("resource", "entry", "Missing or unsupported resource type")
         if not report.valid:
@@ -241,6 +295,10 @@ class SemanticValidator:
         for i, r in enumerate(rs):
             path = f"entry.{i}.resource"
             kind = r["resourceType"]
+            if kind not in SUPPORTED:
+                issue(
+                    "evidence-ignored", path, "Resource is outside readiness evidence scope", True
+                )
             if any("url" not in e for e in r.get("extension", [])):
                 issue("structure", path + ".extension", "Extensions require a URL")
             if kind in {"Condition", "Observation", "MedicationStatement", "MedicationRequest"}:
@@ -250,6 +308,14 @@ class SemanticValidator:
                         "subject", path + ".subject", "Subject must resolve to the bundled Patient"
                     )
             if kind in {"MedicationRequest", "MedicationStatement"}:
+                if kind == "MedicationStatement" and not trial_candidate(r):
+                    issue(
+                        "evidence-ignored",
+                        path,
+                        "Medication record is not an explicit completed trial",
+                        True,
+                    )
+                    continue
                 medication_fields = (
                     {"medicationCodeableConcept", "medicationReference"}
                     if self.fhir_version == "R4"
@@ -265,6 +331,12 @@ class SemanticValidator:
                     r.get("status") != "active" or r.get("intent") != "order"
                 ):
                     issue("request-status", path, "Readiness requires an active medication order")
+                if kind == "MedicationRequest" and r.get("doNotPerform") is True:
+                    issue(
+                        "request-prohibited",
+                        path,
+                        "A doNotPerform order cannot establish readiness",
+                    )
                 codes = concept(r).get("coding", [])
                 rx_codes = [
                     c["code"]
@@ -286,6 +358,10 @@ class SemanticValidator:
                         issue("therapy-class", path, "Trial class conflicts with local catalog")
                 if kind == "MedicationStatement":
                     ext = extensions(r)
+                    if not isinstance(ext.get("therapy-class"), str) or not re.fullmatch(
+                        r"[a-z][a-z0-9_-]{0,63}", ext.get("therapy-class", "")
+                    ):
+                        issue("trial", path, "Explicit trials require a valid therapy class")
                     custom_urls = [
                         e["url"] for e in r.get("extension", []) if e.get("url", "").startswith(EXT)
                     ]
@@ -316,14 +392,36 @@ class SemanticValidator:
             if kind == "Condition":
                 codes = r.get("code", {}).get("coding", [])
                 if not any(
-                    c.get("code") in DIAGNOSES.get(c.get("system", ""), set()) for c in codes
+                    diagnosis_code_valid(c.get("system", ""), c.get("code", "")) for c in codes
                 ):
                     issue(
                         "diagnosis",
                         path,
-                        "Diagnosis is outside the small supported dermatology value set",
+                        "Diagnosis requires canonical SNOMED CT or ICD-10-CM code syntax",
+                    )
+                else:
+                    issue(
+                        "diagnosis-unverified",
+                        path,
+                        "Diagnosis syntax checked; concept existence not verified",
+                        True,
+                    )
+                if not eligible_condition(r):
+                    issue(
+                        "evidence-ignored",
+                        path,
+                        "Diagnosis is not explicitly active and confirmed",
+                        True,
                     )
             if kind == "Observation":
+                if not self.severity_candidate(r):
+                    issue(
+                        "evidence-ignored",
+                        path,
+                        "Observation is outside configured severity bindings",
+                        True,
+                    )
+                    continue
                 metric = self.metric(r)
                 quantity = r.get("valueQuantity", {})
                 value = quantity.get("value")

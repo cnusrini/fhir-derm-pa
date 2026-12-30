@@ -3,6 +3,7 @@
 
 from .anonymizer import anonymize_bundle
 from .builder import BundleBuilder
+from .examples import load_example_case
 from .exceptions import BundleValidationError, DermPAError, PolicyError
 from .models import (
     AuditVerdict,
@@ -35,4 +36,5 @@ __all__ = [
     "SeverityObservation",
     "ValidationReport",
     "anonymize_bundle",
+    "load_example_case",
 ]

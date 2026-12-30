@@ -7,7 +7,8 @@ from datetime import date
 import pytest
 
 from fhir_derm_pa import BundleBuilder, BundleValidationError, ClinicalCaseInput, SemanticValidator
-from fhir_derm_pa.terminology import SNOMED
+from fhir_derm_pa.models import DiagnosisEntry
+from fhir_derm_pa.terminology import ICD10, SNOMED
 from fhir_derm_pa.validator import references
 
 from .conftest import ROOT, resource
@@ -37,9 +38,10 @@ def test_invalid_options(case):
         BundleBuilder().build(case, "transaction")
 
 
-def test_bad_diagnosis(case_data):
-    case_data["diagnoses"][0]["code"] = "Z00.00"
-    case = ClinicalCaseInput.model_validate_json(json.dumps(case_data))
+def test_bad_diagnosis(case):
+    # Even callers bypassing Pydantic construction must not produce invalid codes.
+    diagnosis = DiagnosisEntry.model_construct(system=ICD10, code="not-a-code")
+    case = case.model_copy(update={"diagnoses": [diagnosis]})
     with pytest.raises(BundleValidationError):
         BundleBuilder().build(case)
 

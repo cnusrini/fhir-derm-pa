@@ -7,8 +7,8 @@ from uuid import uuid4
 from .builder import coding
 from .exceptions import BundleValidationError
 from .models import FHIRVersion
-from .terminology import DIAGNOSES, LOCAL, RXNORM, UCUM
-from .validator import SemanticValidator, concept
+from .terminology import CONDITION_VERIFICATION, LOCAL, RXNORM, UCUM, diagnosis_code_valid
+from .validator import SemanticValidator, concept, trial_candidate
 
 
 def anonymize_bundle(bundle: dict[str, Any], fhir_version: FHIRVersion = "R4") -> dict[str, Any]:
@@ -43,12 +43,35 @@ def anonymize_bundle(bundle: dict[str, Any], fhir_version: FHIRVersion = "R4") -
                 "coding": [
                     {"system": c["system"], "code": c["code"]}
                     for c in source["code"]["coding"]
-                    if c.get("code") in DIAGNOSES.get(c.get("system", ""), set())
+                    if diagnosis_code_valid(c.get("system", ""), c.get("code", ""))
                 ]
             }
+            verification = [
+                c["code"]
+                for c in source.get("verificationStatus", {}).get("coding", [])
+                if c.get("system") == CONDITION_VERIFICATION
+                and c.get("code")
+                in {
+                    "unconfirmed",
+                    "provisional",
+                    "differential",
+                    "confirmed",
+                    "refuted",
+                    "entered-in-error",
+                }
+            ]
+            if verification:
+                target["verificationStatus"] = {
+                    "coding": [
+                        {"system": CONDITION_VERIFICATION, "code": code} for code in verification
+                    ]
+                }
+            if "entered-in-error" in verification and fhir_version == "R4":
+                target.pop("clinicalStatus")
         elif kind == "Observation":
             metric = validator.metric(source)
-            assert metric is not None
+            if metric is None:
+                continue
             unit = "%" if metric == "BSA" else "{score}"
             target.update(
                 {
@@ -63,6 +86,8 @@ def anonymize_bundle(bundle: dict[str, Any], fhir_version: FHIRVersion = "R4") -
                 }
             )
         elif kind in {"MedicationRequest", "MedicationStatement"}:
+            if kind == "MedicationStatement" and not trial_candidate(source):
+                continue
             rxnorm = next(c["code"] for c in concept(source)["coding"] if c["system"] == RXNORM)
             if fhir_version == "R4":
                 target["medicationCodeableConcept"] = coding(RXNORM, rxnorm)

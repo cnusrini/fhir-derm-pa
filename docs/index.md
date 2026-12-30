@@ -4,28 +4,23 @@
 Build linked HL7® FHIR® R4/R5 bundles from normalized facts, check supported
 bindings and evaluate illustrative step-therapy graphs.
 
-Install from a cloned checkout with Python 3.10–3.12:
+Install the published wheel (Python 3.10–3.12), without cloning the repository:
 
 ```bash
-python -m pip install -e .
+python -m pip install https://github.com/cnusrini/fhir-derm-pa/releases/download/v0.1.0/fhir_derm_pa-0.1.0-py3-none-any.whl
 ```
 
 PyPI publication is planned for v0.2.0. Installation downloads dependencies;
-subsequent execution is offline. Run this five-line example from the checkout:
+subsequent execution is offline. The wheel contains these synthetic cases and
+illustrative policies, so this example works from any directory:
 
 ```python
-from pathlib import Path
-from fhir_derm_pa import BundleBuilder, ClinicalCaseInput, PolicyEngine
+from fhir_derm_pa import BundleBuilder, PolicyEngine, load_example_case
 
-case = ClinicalCaseInput.model_validate_json(
-    Path("data/sample/synthetic_psoriasis_case.json").read_text()
-)
+case = load_example_case("psoriasis")
 bundle = BundleBuilder("R4").build(case)
-print(
-    PolicyEngine.from_yaml("policies/psoriasis_il17_il23_step_therapy.yaml")
-    .evaluate_bundle(bundle)
-    .status
-)
+verdict = PolicyEngine.builtin("psoriasis").evaluate_bundle(bundle)
+print(verdict.status)
 ```
 
 Expected output is `ready`. Example data, doses and policies are invented.

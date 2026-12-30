@@ -9,7 +9,7 @@ description = "Offline FHIR dermatology bundle compilation and illustrative step
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
 license = "Apache-2.0"
-authors = [{name = "fhir-derm-pa contributors"}]
+authors = [{name = "Srinivas Babu Ratnam"}]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -41,8 +41,13 @@ Issues = "https://github.com/cnusrini/fhir-derm-pa/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["src/fhir_derm_pa"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"policies" = "fhir_derm_pa/data/policies"
+"data/sample/synthetic_psoriasis_case.json" = "fhir_derm_pa/data/examples/synthetic_psoriasis_case.json"
+"data/sample/synthetic_atopic_derm_case.json" = "fhir_derm_pa/data/examples/synthetic_atopic_derm_case.json"
+
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/data", "/policies", "/docs", "/scripts", "/paper", "/.github", "/README.md", "/REQUIREMENTS.md", "/CONTRIBUTING.md", "/CODE_OF_CONDUCT.md", "/LICENSE", "/NOTICE", "/mkdocs.yml", "/pyproject.toml"]
+include = ["/src", "/tests", "/data", "/policies", "/docs", "/scripts", "/paper", "/.github", "/README.md", "/REQUIREMENTS.md", "/CONTRIBUTING.md", "/CODE_OF_CONDUCT.md", "/LICENSE", "/NOTICE", "/CITATION.cff", "/SECURITY.md", "/CHANGELOG.md", "/mkdocs.yml", "/pyproject.toml"]
 exclude = ["**/.DS_Store", "**/._*", "**/__pycache__", "**/*.pyc"]
 
 [tool.pytest.ini_options]
