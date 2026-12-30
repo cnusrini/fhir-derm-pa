@@ -51,7 +51,8 @@ the requested therapy into linked FHIR R4/R5 resources. Structural checks and
 explicit terminology bindings run offline, with warnings where terminology has
 not been verified. See [validation scope](#explicit-validation-scope) for the
 local-catalog and reviewed-mapping requirements. No latency benchmark has yet
-established a sub-15-ms guarantee.
+established a sub-15-ms guarantee. Use [Benchmark locally](#benchmark-locally) to
+measure your own environment.
 
 ## Illustrative psoriasis workflow
 
@@ -269,6 +270,57 @@ python scripts/generate_samples.py
 Tests block socket connections. CI tests Python 3.10, 3.11 and 3.12 on Ubuntu,
 macOS and Windows, and builds distributions and documentation. The docs workflow
 publishes to GitHub Pages when repository Pages is configured for GitHub Actions.
+
+### Benchmark locally
+
+`scripts/benchmark_pipeline.py` measures the offline pipeline on the committed
+synthetic cases and policies. It makes no network calls. Results depend on your
+hardware, Python build and installed packages, so treat them as
+environment-specific measurements, not as a latency guarantee.
+
+Validation uses the matching committed fixture for each release: the R4
+`*_bundle.json` files and R5 `*_bundle_r5.json` files. Both text and JSON reports
+identify these inputs. Invalid validation or end-to-end results abort the command
+with a nonzero exit status before any timing report is printed. The timed calls
+include this result check; no separate validation pass warms the first call.
+
+```bash
+python scripts/benchmark_pipeline.py                     # 10 warmed samples, p95
+python scripts/benchmark_pipeline.py --iterations 25 --json
+```
+
+For each FHIR version and synthetic case, the script reports the first call and
+warmed repeated calls (median and p95 by nearest-rank) using
+`time.perf_counter_ns()`. The labels mean:
+
+- `build`: `BundleBuilder.build(case)`. The public builder validates its output,
+  so validation is included in this label.
+- `validate`: `SemanticValidator.validate(bundle)` on the committed sample bundle.
+- `policy`: `PolicyEngine.evaluate(case)` on the normalized case (no validation).
+- `end_to_end`: `BundleBuilder.build(case)` then
+  `PolicyEngine.evaluate_bundle(bundle, SemanticValidator(version))`. The builder
+  validates once, and `evaluate_bundle` validates again before normalizing and
+  evaluating the policy, so this path includes validation twice.
+
+A first call can include lazy imports and schema setup, and shared module caches
+warmed by an earlier operation stay warm for the next one. Example output (your
+numbers will differ):
+
+```text
+fhir-derm-pa pipeline benchmark
+Environment-specific measurements; not a latency guarantee.
+python: CPython 3.12.3
+package: fhir_derm_pa 0.1.0
+platform: Linux-7.0.0-38-generic-x86_64-with-glibc2.39
+iterations: 3 warmed (warm-up: 1), percentile: p95 (nearest-rank), timer: time.perf_counter_ns
+inputs: data/sample/synthetic_psoriasis_case.json, data/sample/synthetic_atopic_derm_case.json and policies/psoriasis_il17_il23_step_therapy.yaml, policies/atopic_dermatitis_biologic_step_therapy.yaml
+
+R4 / psoriasis
+  build      first    50.680 ms  median     2.400 ms  p95     2.443 ms  (n=3)
+  validate   first     2.301 ms  median     2.313 ms  p95     2.684 ms  (n=3)
+  policy     first     0.058 ms  median     0.017 ms  p95     0.017 ms  (n=3)
+  end_to_end first     5.116 ms  median     5.186 ms  p95     5.248 ms  (n=3)
+```
 
 ## License and attribution
 
