@@ -2,12 +2,15 @@
 """Bounded declarative policy graphs with explicit missing-evidence outcomes."""
 
 import json
+from collections.abc import Set
+from importlib.resources import as_file
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import Field, ValidationError, model_validator
 
+from .examples import _example_resource
 from .exceptions import PolicyError
 from .models import (
     AuditVerdict,
@@ -19,7 +22,8 @@ from .models import (
     StrictModel,
     ValidationIssue,
 )
-from .validator import SemanticValidator, concept, extensions
+from .terminology import diagnosis_code_valid
+from .validator import SemanticValidator, concept, eligible_condition, extensions, trial_candidate
 
 
 def _default_outcomes() -> list[Outcome]:
@@ -55,7 +59,7 @@ class Rule(StrictModel):
             | {"kind"}
             | {
                 "severity": {"max_age_days"},
-                "trial": {"min_days", "min_count", "outcomes"},
+                "trial": {"min_days", "min_count", "outcomes", "max_age_days"},
             }.get(self.kind, set())
         )
         if self.model_fields_set - allowed:
@@ -64,6 +68,10 @@ class Rule(StrictModel):
             raise ValueError("Missing required rule predicate")
         if self.kind == "trial" and not self.outcomes:
             raise ValueError("Trial rule needs at least one qualifying outcome")
+        if self.kind == "diagnosis" and any(
+            not diagnosis_code_valid(self.system or "", code) for code in self.codes
+        ):
+            raise ValueError("Invalid diagnosis system or code syntax")
         return self
 
 
@@ -107,6 +115,12 @@ class PolicyEngine:
 
     def __init__(self, policy: Policy) -> None:
         self.policy = policy
+
+    @classmethod
+    def builtin(cls, name: str = "psoriasis") -> "PolicyEngine":
+        """Load a shipped illustrative policy by example name, without a clone."""
+        with as_file(_example_resource(name, policy=True)) as path:
+            return cls.from_yaml(path)
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "PolicyEngine":
@@ -185,17 +199,16 @@ class PolicyEngine:
                     )
                 reason = f"{rule.kind} child outcomes combined"
             elif rule.kind == "diagnosis":
-                if not case.diagnoses:
+                diagnoses = [d for d in case.diagnoses if d.verification_status == "confirmed"]
+                if not diagnoses:
                     state = "unknown"
                 else:
                     state = (
                         "pass"
-                        if any(
-                            d.system == rule.system and d.code in rule.codes for d in case.diagnoses
-                        )
+                        if any(d.system == rule.system and d.code in rule.codes for d in diagnoses)
                         else "fail"
                     )
-                reason = "Diagnosis evidence checked"
+                reason = "Confirmed diagnosis evidence checked"
             elif rule.kind == "severity":
                 observations = [o for o in case.observations if o.metric == rule.metric]
                 if not observations:
@@ -213,7 +226,14 @@ class PolicyEngine:
                         state = "pass" if latest[0].value >= rule.minimum else "fail"
                 reason = "Latest non-conflicting severity evidence checked"
             else:
-                trials = [t for t in case.prior_trials if t.therapy_class == rule.therapy_class]
+                trials = [
+                    t
+                    for t in case.prior_trials
+                    if t.therapy_class == rule.therapy_class
+                    and (
+                        rule.max_age_days is None or (case.as_of - t.end).days <= rule.max_age_days
+                    )
+                ]
                 qualified = {
                     t.rxnorm
                     for t in trials
@@ -221,11 +241,16 @@ class PolicyEngine:
                 }
                 if len(qualified) >= rule.min_count:
                     state = "pass"
-                elif not trials or any(t.outcome == "unknown" for t in trials):
+                elif len({t.rxnorm for t in trials}) < rule.min_count or any(
+                    t.outcome == "unknown" for t in trials
+                ):
                     state = "unknown"
                 else:
                     state = "fail"
-                reason = "Distinct medications with qualifying duration and outcome checked"
+                reason = (
+                    f"{len(qualified)} of {rule.min_count} distinct qualifying medications; "
+                    "duration, outcome and optional completion-age limit checked"
+                )
             results[node] = RuleResult(rule_id=node, state=state, reason=reason)
             return state
 
@@ -253,7 +278,48 @@ class PolicyEngine:
         report = validator.validate(bundle)
         if report.valid:
             try:
-                case = _case_from_bundle(bundle, validator)
+                diagnosis_codes = {
+                    (r.system, c)
+                    for r in self.policy.rules.values()
+                    if r.kind == "diagnosis"
+                    for c in r.codes
+                }
+                metrics = {r.metric for r in self.policy.rules.values() if r.kind == "severity"}
+                trial_classes = {
+                    r.therapy_class for r in self.policy.rules.values() if r.kind == "trial"
+                }
+                for i, entry in enumerate(bundle["entry"]):
+                    r = entry["resource"]
+                    unused = (
+                        (
+                            r["resourceType"] == "Condition"
+                            and eligible_condition(r)
+                            and not any(
+                                (c.get("system"), c.get("code")) in diagnosis_codes
+                                for c in r.get("code", {}).get("coding", [])
+                            )
+                        )
+                        or (
+                            r["resourceType"] == "Observation"
+                            and validator.metric(r) is not None
+                            and validator.metric(r) not in metrics
+                        )
+                        or (
+                            r["resourceType"] == "MedicationStatement"
+                            and trial_candidate(r)
+                            and extensions(r).get("therapy-class") not in trial_classes
+                        )
+                    )
+                    if unused:
+                        report.issues.append(
+                            ValidationIssue(
+                                severity="warning",
+                                code="evidence-ignored",
+                                path=f"entry.{i}.resource",
+                                message="Record is outside this policy's configured predicates",
+                            )
+                        )
+                case = _case_from_bundle(bundle, validator, diagnosis_codes, metrics, trial_classes)
                 verdict = self.evaluate(case)
                 verdict.diagnostics = report.issues
                 return verdict
@@ -274,7 +340,13 @@ class PolicyEngine:
         )
 
 
-def _case_from_bundle(bundle: dict[str, Any], validator: SemanticValidator) -> ClinicalCaseInput:
+def _case_from_bundle(
+    bundle: dict[str, Any],
+    validator: SemanticValidator,
+    diagnosis_codes: set[tuple[str | None, str]],
+    metrics: Set[str | None],
+    trial_classes: Set[str | None],
+) -> ClinicalCaseInput:
     rs = [entry["resource"] for entry in bundle["entry"]]
     patient = next(r for r in rs if r["resourceType"] == "Patient")
     request = next(r for r in rs if r["resourceType"] == "MedicationRequest")
@@ -282,7 +354,7 @@ def _case_from_bundle(bundle: dict[str, Any], validator: SemanticValidator) -> C
     dose = request["dosageInstruction"][0]["doseAndRate"][0]["doseQuantity"]
     if repeat["periodUnit"] != "d":
         raise ValueError("Only day-based dosage periods supported")
-    from .terminology import DIAGNOSES, RXNORM
+    from .terminology import RXNORM
 
     def rxnorm(r: dict[str, Any]) -> str:
         return str(next(c["code"] for c in concept(r)["coding"] if c["system"] == RXNORM))
@@ -301,10 +373,9 @@ def _case_from_bundle(bundle: dict[str, Any], validator: SemanticValidator) -> C
         "diagnoses": [
             {"system": c["system"], "code": c["code"]}
             for r in rs
-            if r["resourceType"] == "Condition"
-            and any(c["code"] == "active" for c in r.get("clinicalStatus", {}).get("coding", []))
+            if r["resourceType"] == "Condition" and eligible_condition(r)
             for c in r["code"]["coding"]
-            if c.get("code") in DIAGNOSES.get(c.get("system", ""), set())
+            if (c.get("system"), c.get("code")) in diagnosis_codes
         ],
         "observations": [
             {
@@ -314,6 +385,8 @@ def _case_from_bundle(bundle: dict[str, Any], validator: SemanticValidator) -> C
             }
             for r in rs
             if r["resourceType"] == "Observation"
+            and validator.metric(r) is not None
+            and validator.metric(r) in metrics
             and r["status"] in {"final", "amended", "corrected"}
         ],
         "prior_trials": [
@@ -326,7 +399,8 @@ def _case_from_bundle(bundle: dict[str, Any], validator: SemanticValidator) -> C
             }
             for r in rs
             if r["resourceType"] == "MedicationStatement"
-            and r["status"] in {"completed", "recorded"}
+            and trial_candidate(r)
+            and extensions(r).get("therapy-class") in trial_classes
         ],
     }
     return ClinicalCaseInput.model_validate_json(json.dumps(data))

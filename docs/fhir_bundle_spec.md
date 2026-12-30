@@ -7,7 +7,7 @@ R4B is not silently substituted for R4.
 | Resource | Emitted fields and links |
 | --- | --- |
 | Patient | Stable UUID ID, administrative gender, optional birth date |
-| Condition | Active status, diagnosis coding, patient subject |
+| Condition | Active status, explicit verification status, diagnosis coding, patient subject |
 | Observation | Final status, severity code, dated UCUM quantity, patient subject |
 | MedicationStatement | Prior medication, effective period, trial extensions, subject |
 | MedicationRequest | Active order, requested medication, authored date, structured dosage |
@@ -47,6 +47,15 @@ R4 validation uses the bundled, unmodified
 JSON Schema and generated models do not enforce every FHIRPath invariant, binding,
 or implementation guide. Additional local checks cover supported bundle modes,
 unique fullUrls, resolvable references, one patient/request, medication and score
-bindings. Imported evidence must use full day dates. Normalization uses final,
-amended or corrected observations, active conditions and completed (R4) or recorded
-(R5) trials. Missing fields needed for evaluation produce an `invalid` verdict.
+bindings. Imported in-scope evidence must use full day dates. Normalization uses
+final, amended or corrected severity observations; explicitly active, confirmed
+conditions; and explicitly marked completed (R4) or recorded (R5) trials. R4
+entered-in-error Conditions omit clinicalStatus; R5 retains its required status
+as unknown. Neither is positive diagnosis evidence.
+
+Unrelated structurally valid FHIR resources, unconfigured observations, non-policy
+diagnoses and ongoing/unmarked medication records are ignored with warnings.
+They still undergo structural and reference checks. An explicit trial with partial
+metadata is invalid rather than silently treated as an unrelated medication.
+Missing dates needed by selected evidence produce invalid. Multiple patients or
+orders remain ambiguous errors; request `doNotPerform: true` blocks readiness.

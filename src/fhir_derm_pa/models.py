@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .terminology import LIMITS
+from .terminology import LIMITS, diagnosis_code_valid
 
 FHIRVersion = Literal["R4", "R5"]
 Metric = Literal["PASI", "EASI", "IGA", "BSA"]
@@ -26,6 +26,15 @@ class DiagnosisEntry(StrictModel):
 
     system: Literal["http://snomed.info/sct", "http://hl7.org/fhir/sid/icd-10-cm"]
     code: str = Field(min_length=1, max_length=32)
+    verification_status: Literal[
+        "unconfirmed", "provisional", "differential", "confirmed", "refuted", "entered-in-error"
+    ] = "confirmed"
+
+    @model_validator(mode="after")
+    def valid_code(self) -> "DiagnosisEntry":
+        if not diagnosis_code_valid(self.system, self.code):
+            raise ValueError("Invalid diagnosis system or code syntax")
+        return self
 
 
 class SeverityObservation(StrictModel):
@@ -66,7 +75,7 @@ class PriorMedicationTrial(StrictModel):
 
 
 class RequestedTherapy(StrictModel):
-    """Requested RxNorm concept and a structured daily quantity."""
+    """Requested RxNorm concept and a structured quantity and interval."""
 
     rxnorm: RxCode
     dose: float = Field(gt=0)

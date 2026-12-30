@@ -111,6 +111,18 @@ results. A `ready` verdict applies to the supplied policy graph, rather than all
 payer submission requirements. Electronic submission requires a separately
 implemented, validated EMR/ePA integration; the bundled policies are illustrative.
 
+## Install the release artifact
+
+Install the wheel without cloning the repository (Python 3.10–3.12):
+
+```bash
+python -m pip install https://github.com/cnusrini/fhir-derm-pa/releases/download/v0.1.0/fhir_derm_pa-0.1.0-py3-none-any.whl
+```
+
+The wheel includes both illustrative policies and synthetic case inputs. PyPI
+publication is planned for v0.2.0. Installation downloads dependencies; library
+and CLI operations then run offline.
+
 ## Install from source
 
 ```bash
@@ -128,21 +140,15 @@ library, CLI and test execution is offline.
 
 ## Five-line quickstart
 
-Run from the repository root after installation:
+Run from any directory after installing the package, including the release wheel:
 
 ```python
-from pathlib import Path
-from fhir_derm_pa import BundleBuilder, ClinicalCaseInput, PolicyEngine
+from fhir_derm_pa import BundleBuilder, PolicyEngine, load_example_case
 
-case = ClinicalCaseInput.model_validate_json(
-    Path("data/sample/synthetic_psoriasis_case.json").read_text()
-)
+case = load_example_case("psoriasis")
 bundle = BundleBuilder("R4").build(case)
-print(
-    PolicyEngine.from_yaml("policies/psoriasis_il17_il23_step_therapy.yaml")
-    .evaluate_bundle(bundle)
-    .status
-)
+verdict = PolicyEngine.builtin("psoriasis").evaluate_bundle(bundle)
+print(verdict.status)
 ```
 
 Expected output: `ready`. Every included case is invented. Example doses and rules
@@ -189,6 +195,7 @@ fhir-derm-pa/
 │   └── figures/
 │       └── bundle_validation_pipeline.png
 ├── scripts/
+│   ├── benchmark_pipeline.py      # Offline timings with validated inputs
 │   ├── generate_samples.py        # Rebuild deterministic synthetic bundles
 │   └── check_distribution.py      # Verify SPDX headers and archive contents
 ├── src/
@@ -201,11 +208,15 @@ fhir-derm-pa/
 │       ├── step_therapy.py        # YAML graph loading and readiness evaluation
 │       ├── anonymizer.py          # Conservative coded-field privacy projection
 │       ├── cli.py                 # Local JSON command-line workflows
+│       ├── examples.py            # Shipped case and policy loaders
 │       ├── exceptions.py
 │       ├── py.typed               # Typed-package marker
 │       └── schemas/
 │           └── r4.schema.json     # Bundled HL7 R4 schema for offline validation
 ├── tests/                         # Offline regression tests and synthetic fixtures
+├── CITATION.cff                   # Versioned software citation
+├── SECURITY.md                    # Private reporting and supported release
+├── CHANGELOG.md                   # Release changes and limitations
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
 ├── LICENSE                        # Apache-2.0
@@ -231,18 +242,32 @@ fhir-derm-pa/
 
 - RxNorm canonical URI and numeric syntax are checked. Concept existence, active
   status and potency are **unverified** unless a caller supplies a local catalog.
-- The diagnosis allowlist contains two SNOMED CT identifiers and four ICD-10-CM
-  codes for demonstration. It does not implement subsumption or a complete ontology.
+- Canonical SNOMED CT and ICD-10-CM code syntax is checked without a hard-coded
+  concept allowlist. Concept existence and clinical meaning remain unverified;
+  policies explicitly list accepted codes and may use `any` for reviewed alternatives.
+  No automatic equivalence or SNOMED subsumption is inferred.
 - PASI/EASI/IGA/BSA use explicit local codes by default. No unverified LOINC
   equivalences are fabricated. A reviewed, one-to-one LOINC mapping can be supplied
   to `BundleBuilder` and `SemanticValidator` in Python.
 - UCUM quantities and the four supported scale bounds are checked. Full FHIRPath
   invariants, implementation-guide profiles and payer-specific constraints are
   outside this release. Validation reports retain warnings for unverified bindings.
-- Readiness checks consume one patient and one active MedicationRequest. Missing,
+- Readiness checks consume one patient and one active order. `doNotPerform: true`
+  blocks readiness. Imported diagnoses must be explicitly active and confirmed;
+  missing, refuted, entered-in-error or conflicting verification never counts.
+  Normalized `DiagnosisEntry` defaults to confirmed as a caller assertion.
+- Valid unrelated chart resources, observations and ongoing medications are ignored
+  with warnings. All resources still undergo FHIR structural validation and reference
+  checks. Ambiguous patients/orders remain errors. Unreviewed labs can coexist in a
+  chart but do not establish TB screening readiness.
+- Missing,
   stale or conflicting evidence yields `insufficient_data`; invalid evidence yields
   `invalid`. Rules inspect the latest eligible severity measurement and count distinct
   medications. Trial duration is elapsed days, with the end date exclusive.
+  Trial `max_age_days` is optional and measured from completion to `as_of`;
+  both shipped templates use 365 days. Missing distinct trials yield insufficient
+  data whether zero or one is supplied; sufficient explicitly nonqualifying records
+  yield not ready.
 - The privacy export removes all dates, free text, identifiers and unknown fields,
   and consequently loses readiness evidence. It is **not automatic HIPAA Safe Harbor
   certification**. Human review and an actual-knowledge assessment remain necessary.
@@ -321,6 +346,13 @@ R4 / psoriasis
   policy     first     0.058 ms  median     0.017 ms  p95     0.017 ms  (n=3)
   end_to_end first     5.116 ms  median     5.186 ms  p95     5.248 ms  (n=3)
 ```
+
+## Citation, security and releases
+
+Use [CITATION.cff](CITATION.cff) to cite this software. See the
+[changelog](CHANGELOG.md), [tagged releases](https://github.com/cnusrini/fhir-derm-pa/releases)
+and [private security reporting policy](SECURITY.md). The manuscript in
+[paper/paper.md](paper/paper.md) remains a draft, not a published paper.
 
 ## License and attribution
 
