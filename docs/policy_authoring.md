@@ -33,7 +33,7 @@ rules:
 | all / any | Nonempty children node IDs | None |
 | diagnosis | system, nonempty codes | None |
 | severity | metric, minimum | max_age_days |
-| trial | therapy_class | min_days (0), min_count (1), outcomes (failure/intolerance) |
+| trial | therapy_class | min_days (0), min_count (1), outcomes (failure/intolerance), max_age_days |
 
 Unknown fields, incompatible predicates, missing nodes, cycles, unreachable nodes,
 duplicate YAML keys, anchors/aliases and Python object tags are rejected. Files
@@ -49,11 +49,31 @@ Severity rules use the latest dated measurement of that metric on or before the
 case `as_of` date. Conflicting values on the latest day or evidence older than
 `max_age_days` yield unknown. A fresh observed value below the threshold fails.
 
+Diagnosis rules inspect only confirmed normalized assertions. Imported Conditions
+must additionally be explicitly active with canonical status systems; missing,
+unconfirmed, refuted, entered-in-error or conflicting statuses are ignored with
+warnings. The builder emits explicit verification status; normalized inputs default
+to confirmed as a caller assertion. Use `any` with separate diagnosis nodes for
+reviewed SNOMED/ICD alternatives, as in the shipped policies. Code syntax is checked,
+but code existence and clinical appropriateness remain the policy author's responsibility.
+
 Trial rules count distinct RxNorm medications in the asserted class with a
 qualifying outcome and elapsed duration. Repeated entries for one medication do
-not satisfy a multi-medication count. Missing trials or unresolved outcomes yield
-unknown. Explicit successful/too-short trials fail when insufficient qualifying
-medications exist. There is no inference of adherence or actual potency.
+not satisfy a multi-medication count. Optional `max_age_days` measures elapsed days
+from trial **end** to case `as_of`; the limit is inclusive. Without it, no trial
+age restriction is imposed. The shipped examples explicitly use 365 days.
+
+Fewer distinct recent trial records than `min_count` yields unknown, consistently
+for zero, one or duplicate records. Unknown outcomes also yield unknown. If enough
+distinct records exist but their known outcomes/durations do not qualify, the node
+fails. Stale records are excluded before counting. There is no inference of
+adherence or actual potency. These states distinguish missing evidence from
+explicitly nonqualifying evidence; they do not claim complete medication history.
+
+Valid chart records outside the policy's predicates are ignored with warnings.
+Structural FHIR errors, unresolved references, ambiguous patients/orders and
+`doNotPerform: true` orders still block readiness. Labs without a reviewed lab
+predicate do not satisfy screening requirements merely by being present.
 
 | Root state / condition | Verdict |
 | --- | --- |

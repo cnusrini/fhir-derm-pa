@@ -124,7 +124,7 @@ def test_inactive_request(bundle, status):
 def test_local_catalog(bundle):
     catalog = {
         "2590": RxNormConcept(True, "topical_corticosteroid"),
-        "1484911": RxNormConcept(True),
+        "1599788": RxNormConcept(True),
     }
     assert not codes(bundle, rxnorm_catalog=catalog)
     catalog["2590"] = RxNormConcept(False)
@@ -205,7 +205,8 @@ def test_iga_fraction(bundle):
 def test_unknown_or_conflicting_metric(bundle):
     obs = resource(bundle, "Observation")
     obs["code"] = coding(LOINC, "8277-6")  # Total area is not affected percentage.
-    assert "metric" in codes(bundle)
+    assert not codes(bundle)
+    assert any(i.code == "evidence-ignored" for i in SemanticValidator().validate(bundle).issues)
     obs["code"] = {"coding": [{"system": LOCAL, "code": "BSA"}, {"system": LOCAL, "code": "PASI"}]}
     assert "metric" in codes(bundle)
 
@@ -234,15 +235,22 @@ def test_invalid_configuration(kwargs):
 def test_report(bundle):
     report = SemanticValidator().validate(bundle)
     assert report.as_dict()["valid"] is True
-    assert {i.code for i in report.issues} == {"rxnorm-unverified", "local-severity"}
+    assert {i.code for i in report.issues} == {
+        "rxnorm-unverified",
+        "local-severity",
+        "diagnosis-unverified",
+    }
 
 
-def test_r5_unsupported_resource(case):
+def test_r5_unrelated_resource(case):
     bundle = BundleBuilder("R5").build(case)
     bundle["entry"].append(
         {"fullUrl": "urn:uuid:extra", "resource": {"resourceType": "Practitioner", "id": "extra"}}
     )
-    assert "resource" in codes(bundle, "R5")
+    assert not codes(bundle, "R5")
+    assert any(
+        i.code == "evidence-ignored" for i in SemanticValidator("R5").validate(bundle).issues
+    )
 
 
 @pytest.mark.parametrize("version", ["R4", "R5"])

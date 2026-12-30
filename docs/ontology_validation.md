@@ -6,14 +6,18 @@ codes. This release implements explicit bindings, with visible limits.
 | Terminology | Canonical system | v0.1 check |
 | --- | --- | --- |
 | RxNorm | `http://www.nlm.nih.gov/research/umls/rxnorm` | Numeric syntax; optional caller catalog |
-| SNOMED CT | `http://snomed.info/sct` | Small explicit code allowlist |
-| ICD-10-CM | `http://hl7.org/fhir/sid/icd-10-cm` | Small explicit code allowlist |
+| SNOMED CT | `http://snomed.info/sct` | Syntax; concept existence unverified |
+| ICD-10-CM | `http://hl7.org/fhir/sid/icd-10-cm` | Syntax; concept existence unverified |
 | LOINC | `http://loinc.org` | Explicit, caller-reviewed metric bindings only |
 | UCUM | `http://unitsofmeasure.org` | Exact severity system and unit code |
 
-The diagnosis allowlist is SNOMED `9014002`, `24079001`, and ICD-10-CM `L40.0`,
-`L40.9`, `L20.9`, `L20.89`. This is a demonstration subset, not subsumption,
-a license to redistribute terminology, or a check against an entire current release.
+Diagnosis codes use canonical SNOMED CT or ICD-10-CM systems and syntax checks.
+There is no hard-coded concept allowlist: a policy can accept `L40.1`, for example.
+Syntax is not concept existence, active status, dermatology membership or semantic
+validation against a terminology release. `diagnosis-unverified` records that limit.
+Policies author explicit code alternatives; there is no automatic crosswalk or
+SNOMED subsumption. The sample policies include separate ICD-10-CM and SNOMED CT
+nodes under `any`, rather than silently treating codes as interchangeable.
 
 Default severity coding uses the local system
 `https://cnusrini.github.io/fhir-derm-pa/CodeSystem/severity` with literal PASI,

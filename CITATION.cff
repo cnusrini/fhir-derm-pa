@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, cite this version and its repository."
+type: software
+title: "fhir-derm-pa: offline dermatology FHIR preparation and readiness graphs"
+authors:
+  - given-names: Srinivas Babu
+    family-names: Ratnam
+version: 0.1.0
+date-released: "2026-12-30"
+repository-code: https://github.com/cnusrini/fhir-derm-pa
+url: https://cnusrini.github.io/fhir-derm-pa/
+license: Apache-2.0
+keywords:
+  - FHIR
+  - dermatology
+  - prior authorization
+  - offline validation
+abstract: >-
+  An offline Python developer toolkit for linked FHIR R4/R5 synthetic bundles,
+  explicit terminology checks and illustrative YAML prerequisite graphs.
+  Readiness is not payer authorization or a treatment recommendation.

@@ -6,8 +6,14 @@ tags:
   - dermatology
   - prior authorization
   - interoperability
+authors:
+  - name: Srinivas Babu Ratnam
+affiliations: []
+date: 30 December 2026
 bibliography: paper.bib
 ---
+
+No institutional affiliation has been supplied. This document remains a manuscript draft.
 
 # Summary
 
@@ -66,12 +72,16 @@ Structural validation uses the bundled, unmodified HL7 R4 JSON Schema for versio
 retaining Pydantic v2 clinical inputs. Neither mechanism is presented as enforcing
 all FHIRPath invariants or implementation-guide requirements. Local semantic
 checks add reference resolution, one-patient and one-request constraints,
-canonical coding systems, score bounds and exact severity units.
+canonical coding systems, score bounds and exact severity units. Only explicitly
+active, confirmed imported diagnoses qualify; negative or uncertain assertions
+are excluded. Prohibited medication orders block readiness, and valid unrelated
+chart records are ignored with warnings after structural/reference checks.
 
 Terminology support is intentionally explicit. RxNorm numeric syntax and system
 identifiers are checked, while existence and active status require a caller's
-local catalog [@rxnorm]. A tiny diagnosis allowlist is used for the synthetic
-examples; full SNOMED CT subsumption is outside scope [@snomed]. PASI, EASI, IGA
+local catalog [@rxnorm]. Diagnosis code syntax is checked without a concept allowlist. Existence and
+semantic verification require independent terminology review; full SNOMED CT
+subsumption is outside scope [@snomed]. PASI, EASI, IGA
 and affected BSA percentage have local metric codes by default. A caller may
 configure independently reviewed LOINC equivalents, but the software does not
 invent an equivalence or infer it from display text. Warnings preserve these

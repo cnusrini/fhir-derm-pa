@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from .exceptions import BundleValidationError
 from .models import ClinicalCaseInput, FHIRVersion
-from .terminology import EXT, LOCAL, LOINC, RXNORM, UCUM
+from .terminology import CONDITION_VERIFICATION, EXT, LOCAL, LOINC, RXNORM, UCUM
 from .validator import RxNormConcept, SemanticValidator
 
 
@@ -64,8 +64,21 @@ class BundleBuilder:
                 {
                     "resourceType": "Condition",
                     "subject": ref("patient"),
-                    "clinicalStatus": coding(
-                        "http://terminology.hl7.org/CodeSystem/condition-clinical", "active"
+                    **(
+                        {}
+                        if diagnosis.verification_status == "entered-in-error"
+                        and self.fhir_version == "R4"
+                        else {
+                            "clinicalStatus": coding(
+                                "http://terminology.hl7.org/CodeSystem/condition-clinical",
+                                "unknown"
+                                if diagnosis.verification_status == "entered-in-error"
+                                else "active",
+                            )
+                        }
+                    ),
+                    "verificationStatus": coding(
+                        CONDITION_VERIFICATION, diagnosis.verification_status
                     ),
                     "code": coding(diagnosis.system, diagnosis.code),
                 },
