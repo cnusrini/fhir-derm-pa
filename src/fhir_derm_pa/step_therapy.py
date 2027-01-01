@@ -3,6 +3,7 @@
 
 import json
 from collections.abc import Set
+from datetime import date
 from importlib.resources import as_file
 from pathlib import Path
 from typing import Any, Literal
@@ -17,9 +18,12 @@ from .models import (
     ClinicalCaseInput,
     Metric,
     Outcome,
+    PriorMedicationTrial,
     RuleResult,
     State,
     StrictModel,
+    TrialFinding,
+    TrialFindingCode,
     ValidationIssue,
 )
 from .terminology import diagnosis_code_valid
@@ -44,6 +48,8 @@ class Rule(StrictModel):
     min_days: int = Field(default=0, ge=0)
     min_count: int = Field(default=1, ge=1)
     outcomes: list[Outcome] = Field(default_factory=_default_outcomes)
+    intolerance_min_days: int | None = Field(default=None, ge=0)
+    allow_contraindication: bool = False
 
     @model_validator(mode="after")
     def shape(self) -> "Rule":
@@ -59,7 +65,14 @@ class Rule(StrictModel):
             | {"kind"}
             | {
                 "severity": {"max_age_days"},
-                "trial": {"min_days", "min_count", "outcomes", "max_age_days"},
+                "trial": {
+                    "min_days",
+                    "min_count",
+                    "outcomes",
+                    "max_age_days",
+                    "intolerance_min_days",
+                    "allow_contraindication",
+                },
             }.get(self.kind, set())
         )
         if self.model_fields_set - allowed:
@@ -73,6 +86,110 @@ class Rule(StrictModel):
         ):
             raise ValueError("Invalid diagnosis system or code syntax")
         return self
+
+
+def _trial_finding(trial: PriorMedicationTrial, rule: Rule, as_of: date) -> TrialFinding:
+    reason = trial.discontinuation_reason
+    minimum = (
+        rule.intolerance_min_days
+        if reason == "not_tolerated" and rule.intolerance_min_days is not None
+        else rule.min_days
+    )
+    code: TrialFindingCode
+    state: State
+    if reason == "never_dispensed":
+        state, code = "fail", "never_dispensed"
+    elif reason is None and trial.outcome == "unknown":
+        state, code = "unknown", "missing_discontinuation_reason"
+    elif rule.max_age_days is not None and trial.evidence_date is None:
+        state, code = "unknown", "missing_evidence_date"
+    elif (
+        rule.max_age_days is not None
+        and trial.evidence_date is not None
+        and (as_of - trial.evidence_date).days > rule.max_age_days
+    ):
+        state, code = "unknown", "stale_evidence"
+    elif reason == "contraindicated":
+        state, code = (
+            ("pass", "contraindication_bypass")
+            if rule.allow_contraindication
+            else ("fail", "contraindication_not_accepted")
+        )
+    elif trial.outcome not in rule.outcomes:
+        state, code = "fail", "outcome_not_qualifying"
+    elif trial.duration_days is None or trial.duration_days < minimum:
+        state, code = "fail", "duration_too_short"
+    else:
+        state = "pass"
+        code = (
+            "intolerance_exception"
+            if reason == "not_tolerated"
+            and minimum < rule.min_days
+            and trial.duration_days is not None
+            and trial.duration_days < rule.min_days
+            else "qualified_trial"
+        )
+    return TrialFinding(
+        rxnorm=trial.rxnorm,
+        discontinuation_reason=reason,
+        duration_days=trial.duration_days,
+        minimum_days=minimum
+        if reason in {"failed", "not_tolerated"} or trial.outcome == "success"
+        else None,
+        state=state,
+        code=code,
+    )
+
+
+def _evaluate_trial(rule: Rule, case: ClinicalCaseInput, node: str) -> RuleResult:
+    findings = [
+        _trial_finding(t, rule, case.as_of)
+        for t in case.prior_trials
+        if t.therapy_class == rule.therapy_class
+    ]
+    qualified = {f.rxnorm for f in findings if f.state == "pass"}
+    available = {
+        f.rxnorm
+        for f in findings
+        if f.code not in {"stale_evidence", "missing_evidence_date"}
+        and (f.duration_days is not None or f.code == "contraindication_bypass")
+    }
+    state: State = (
+        "pass"
+        if len(qualified) >= rule.min_count
+        else "unknown"
+        if len(available) < rule.min_count or any(f.state == "unknown" for f in findings)
+        else "fail"
+    )
+    labels: dict[TrialFindingCode, str] = {
+        "qualified_trial": "qualifying completed trial",
+        "intolerance_exception": "early intolerance accepted by explicit duration exception",
+        "contraindication_bypass": "coded contraindication bypass explicitly accepted by policy",
+        "contraindication_not_accepted": (
+            "contraindication bypass is not enabled; qualifying trial missing"
+        ),
+        "never_dispensed": "never dispensed or started; actual treatment trial missing",
+        "missing_discontinuation_reason": "coded discontinuation reason missing",
+        "duration_too_short": "documented exposure is shorter than the policy minimum",
+        "outcome_not_qualifying": "documented outcome does not qualify",
+        "stale_evidence": "evidence exceeds the policy age limit",
+        "missing_evidence_date": "dated evidence required for the policy age limit",
+    }
+    trials = {
+        f.rxnorm for f in findings if f.state == "pass" and f.code != "contraindication_bypass"
+    }
+    bypasses = qualified - trials
+    detail = "; ".join(f"RxNorm {f.rxnorm}: {labels[f.code]}" for f in findings)
+    return RuleResult(
+        rule_id=node,
+        state=state,
+        reason=(
+            f"{len(qualified)} of {rule.min_count} distinct medication prerequisites met "
+            f"({len(trials)} trials, {len(bypasses)} explicit bypasses). "
+            + (detail or "Documented treatment trial missing")
+        ),
+        findings=findings,
+    )
 
 
 class Policy(StrictModel):
@@ -226,31 +343,8 @@ class PolicyEngine:
                         state = "pass" if latest[0].value >= rule.minimum else "fail"
                 reason = "Latest non-conflicting severity evidence checked"
             else:
-                trials = [
-                    t
-                    for t in case.prior_trials
-                    if t.therapy_class == rule.therapy_class
-                    and (
-                        rule.max_age_days is None or (case.as_of - t.end).days <= rule.max_age_days
-                    )
-                ]
-                qualified = {
-                    t.rxnorm
-                    for t in trials
-                    if t.duration_days >= rule.min_days and t.outcome in rule.outcomes
-                }
-                if len(qualified) >= rule.min_count:
-                    state = "pass"
-                elif len({t.rxnorm for t in trials}) < rule.min_count or any(
-                    t.outcome == "unknown" for t in trials
-                ):
-                    state = "unknown"
-                else:
-                    state = "fail"
-                reason = (
-                    f"{len(qualified)} of {rule.min_count} distinct qualifying medications; "
-                    "duration, outcome and optional completion-age limit checked"
-                )
+                results[node] = _evaluate_trial(rule, case, node)
+                return results[node].state
             results[node] = RuleResult(rule_id=node, state=state, reason=reason)
             return state
 
@@ -393,9 +487,11 @@ def _case_from_bundle(
             {
                 "rxnorm": rxnorm(r),
                 "therapy_class": extensions(r)["therapy-class"],
-                "start": r["effectivePeriod"]["start"],
-                "end": r["effectivePeriod"]["end"],
+                "start": r.get("effectivePeriod", {}).get("start"),
+                "end": r.get("effectivePeriod", {}).get("end"),
                 "outcome": extensions(r).get("trial-outcome", "unknown"),
+                "discontinuation_reason": extensions(r).get("discontinuation-reason"),
+                "documented_on": r["dateAsserted"][:10] if "dateAsserted" in r else None,
             }
             for r in rs
             if r["resourceType"] == "MedicationStatement"

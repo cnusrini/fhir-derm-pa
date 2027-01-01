@@ -53,6 +53,9 @@ if "--source-only" not in sys.argv:
         assert any(n.endswith("synthetic_psoriasis_case.json") for n in names), (
             "Missing synthetic example"
         )
+        assert any(n.endswith("discontinuation_cases.json") for n in names), (
+            "Missing issue #13 synthetic examples"
+        )
     wheel = next((root / "dist").glob("*.whl"))
     with tempfile.TemporaryDirectory() as temporary:
         installed = Path(temporary) / "installed"
@@ -79,17 +82,38 @@ if "--source-only" not in sys.argv:
                 "-c",
                 """
 import sys
+import json
+from importlib import resources
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import fhir_derm_pa
-from fhir_derm_pa import BundleBuilder, PolicyEngine, SemanticValidator, load_example_case
+from fhir_derm_pa import (
+    BundleBuilder, ClinicalCaseInput, Policy, PolicyEngine, SemanticValidator, load_example_case,
+)
 assert Path(fhir_derm_pa.__file__).is_relative_to(Path(sys.argv[1]))
 for name in ('psoriasis', 'atopic_derm'):
     for version in ('R4', 'R5'):
         bundle = BundleBuilder(version).build(load_example_case(name))
         verdict = PolicyEngine.builtin(name).evaluate_bundle(bundle, SemanticValidator(version))
         assert verdict.status == 'ready', verdict
+examples = (
+    resources.files('fhir_derm_pa').joinpath('data').joinpath('examples')
+    .joinpath('discontinuation_cases.json')
+)
+for example in json.loads(examples.read_text(encoding='utf-8')):
+    data = load_example_case().model_dump(mode='json')
+    data['prior_trials'] = example['prior_trials']
+    policy = PolicyEngine.builtin().policy.model_dump(mode='json', exclude_unset=True)
+    policy['rules']['topical'].update(example['rule_options'])
+    engine = PolicyEngine(Policy.model_validate(policy))
+    case = ClinicalCaseInput.model_validate_json(json.dumps(data))
+    for version in ('R4', 'R5'):
+        verdict = engine.evaluate_bundle(
+            BundleBuilder(version).build(case), SemanticValidator(version),
+        )
+        assert verdict.status == example['expected_status'], verdict
 print('Installed wheel quickstart passed outside checkout for both examples and FHIR versions')
+print('Installed wheel pharmacy cases A–E passed for R4 and R5')
 """,
                 str(installed),
             ],

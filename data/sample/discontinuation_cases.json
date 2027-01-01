@@ -1,0 +1,106 @@
+[
+  {
+    "id": "A",
+    "description": "Eight-week failed topical trial",
+    "prior_trials": [
+      {
+        "rxnorm": "2590",
+        "therapy_class": "topical_corticosteroid",
+        "start": "2024-11-30",
+        "end": "2025-01-25",
+        "discontinuation_reason": "failed"
+      }
+    ],
+    "rule_options": {},
+    "expected_status": "ready",
+    "expected_codes": [
+      "qualified_trial"
+    ]
+  },
+  {
+    "id": "B",
+    "description": "One-week trial stopped for intolerance; explicit policy exception",
+    "prior_trials": [
+      {
+        "rxnorm": "2590",
+        "therapy_class": "topical_corticosteroid",
+        "start": "2025-01-18",
+        "end": "2025-01-25",
+        "discontinuation_reason": "not_tolerated",
+        "discontinuation_note": "Synthetic burning/irritation example"
+      }
+    ],
+    "rule_options": {
+      "intolerance_min_days": 0
+    },
+    "expected_status": "ready",
+    "expected_codes": [
+      "intolerance_exception"
+    ]
+  },
+  {
+    "id": "C",
+    "description": "Prescribed but never dispensed; no exposure dates",
+    "prior_trials": [
+      {
+        "rxnorm": "2590",
+        "therapy_class": "topical_corticosteroid",
+        "discontinuation_reason": "never_dispensed",
+        "documented_on": "2025-01-25"
+      }
+    ],
+    "rule_options": {},
+    "expected_status": "insufficient_data",
+    "expected_codes": [
+      "never_dispensed"
+    ]
+  },
+  {
+    "id": "D",
+    "description": "Calcineurin inhibitor contraindication; explicit policy bypass",
+    "prior_trials": [
+      {
+        "rxnorm": "42316",
+        "therapy_class": "topical_calcineurin_inhibitor",
+        "discontinuation_reason": "contraindicated",
+        "documented_on": "2025-01-25"
+      }
+    ],
+    "rule_options": {
+      "therapy_class": "topical_calcineurin_inhibitor",
+      "allow_contraindication": true
+    },
+    "expected_status": "ready",
+    "expected_codes": [
+      "contraindication_bypass"
+    ]
+  },
+  {
+    "id": "E",
+    "description": "Two topical records; second has no coded discontinuation reason",
+    "prior_trials": [
+      {
+        "rxnorm": "2590",
+        "therapy_class": "topical_corticosteroid",
+        "start": "2024-11-30",
+        "end": "2025-01-25",
+        "discontinuation_reason": "failed"
+      },
+      {
+        "rxnorm": "5492",
+        "therapy_class": "topical_corticosteroid",
+        "start": "2024-11-30",
+        "end": "2025-01-25",
+        "discontinuation_reason": null
+      }
+    ],
+    "rule_options": {
+      "min_count": 2
+    },
+    "expected_status": "insufficient_data",
+    "expected_codes": [
+      "qualified_trial",
+      "missing_discontinuation_reason"
+    ]
+  }
+]

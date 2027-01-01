@@ -96,7 +96,7 @@ def anonymize_bundle(bundle: dict[str, Any], fhir_version: FHIRVersion = "R4") -
             if kind == "MedicationRequest":
                 target.update({"status": "draft", "intent": "proposal"})
             else:
-                target["status"] = "completed" if fhir_version == "R4" else "recorded"
+                target["status"] = source["status"] if fhir_version == "R4" else "recorded"
         else:
             continue
         entries.append({"fullUrl": "urn:uuid:" + target["id"], "resource": target})

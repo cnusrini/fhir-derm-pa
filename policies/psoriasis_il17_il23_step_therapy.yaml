@@ -1,5 +1,5 @@
 id: illustrative_psoriasis
-version: '1.1'
+version: '1.2'
 description: Synthetic demonstration only. Not a payer policy or treatment guideline.
 illustrative: true
 root: eligible
@@ -39,6 +39,8 @@ rules:
     - failure
     - intolerance
     max_age_days: 365
+    intolerance_min_days: 0
+    allow_contraindication: false
   diagnosis_icd10:
     kind: diagnosis
     system: http://hl7.org/fhir/sid/icd-10-cm

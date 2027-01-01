@@ -44,3 +44,11 @@ The [repository](https://github.com/cnusrini/fhir-derm-pa) includes synthetic
 case inputs and committed R4/R5 bundles, policy templates and offline tests.
 HL7 and FHIR are trademarks of Health Level Seven International; use does not
 constitute endorsement.
+
+## Development: coded discontinuation evidence
+
+Source `main` (0.1.1.dev0) adds explicit reasons for failure, intolerance,
+contraindication and non-dispensing, plus medication-specific findings and
+policy-controlled exceptions. See [policy authoring](policy_authoring.md#coded-discontinuation-evidence-development).
+Install from source to use these unreleased features; the release wheel above is
+v0.1.0. The five pharmacy examples are synthetic, not evidence of payer acceptance.

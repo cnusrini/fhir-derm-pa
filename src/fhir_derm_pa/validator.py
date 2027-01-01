@@ -16,7 +16,7 @@ from fhir.resources.resource import Resource as R5Resource
 from jsonschema import Draft6Validator
 from pydantic import ValidationError
 
-from .models import FHIRVersion, ValidationIssue, ValidationReport
+from .models import REASON_OUTCOMES, FHIRVersion, ValidationIssue, ValidationReport
 from .terminology import (
     CONDITION_CLINICAL,
     CONDITION_VERIFICATION,
@@ -127,9 +127,13 @@ def eligible_condition(resource: dict[str, Any]) -> bool:
 
 
 def trial_candidate(resource: dict[str, Any]) -> bool:
-    """Only explicitly marked, completed trial records enter trial validation."""
-    return resource.get("status") in {"completed", "recorded"} and any(
-        e.get("url") in {EXT + key for key in ("therapy-class", "trial-outcome", "duration-days")}
+    """Recognize explicitly marked treatment or non-use evidence, not ongoing medications."""
+    return resource.get("status") in {"completed", "recorded", "not-taken", "unknown"} and any(
+        e.get("url")
+        in {
+            EXT + key
+            for key in ("therapy-class", "trial-outcome", "duration-days", "discontinuation-reason")
+        }
         for e in resource.get("extension", [])
     )
 
@@ -312,7 +316,7 @@ class SemanticValidator:
                     issue(
                         "evidence-ignored",
                         path,
-                        "Medication record is not an explicit completed trial",
+                        "Medication record is outside documented step-therapy history",
                         True,
                     )
                     continue
@@ -358,6 +362,12 @@ class SemanticValidator:
                         issue("therapy-class", path, "Trial class conflicts with local catalog")
                 if kind == "MedicationStatement":
                     ext = extensions(r)
+                    if self.fhir_version == "R5" and r["status"] != "recorded":
+                        issue(
+                            "trial-status",
+                            path,
+                            "R5 step-therapy statements require recorded status",
+                        )
                     if not isinstance(ext.get("therapy-class"), str) or not re.fullmatch(
                         r"[a-z][a-z0-9_-]{0,63}", ext.get("therapy-class", "")
                     ):
@@ -374,21 +384,74 @@ class SemanticValidator:
                         "unknown",
                     }:
                         issue("trial", path, "Unsupported trial outcome")
-                    period = r.get("effectivePeriod", {})
-                    try:
-                        start, end = (
-                            date.fromisoformat(period["start"]),
-                            date.fromisoformat(period["end"]),
+                    reason = ext.get("discontinuation-reason")
+                    outcome = ext.get("trial-outcome", "unknown")
+                    if reason is not None and reason not in REASON_OUTCOMES:
+                        issue("trial-reason", path, "Unsupported coded discontinuation reason")
+                    elif reason is not None and outcome not in {"unknown", REASON_OUTCOMES[reason]}:
+                        issue("trial-reason", path, "Discontinuation reason conflicts with outcome")
+                    elif reason is None and outcome in {"failure", "intolerance"}:
+                        issue(
+                            "legacy-trial-outcome",
+                            path,
+                            "Legacy coded outcome supplies the equivalent discontinuation reason",
+                            True,
                         )
-                        days = (end - start).days
-                        if days < 0 or ext.get("duration-days", days) != days:
+                    if r["status"] in {"not-taken", "unknown"} and (
+                        reason in {"failed", "not_tolerated"}
+                        or outcome in {"failure", "intolerance", "success"}
+                    ):
+                        issue(
+                            "trial-reason",
+                            path,
+                            "Non-use status conflicts with an actual treatment outcome",
+                        )
+                    period = r.get("effectivePeriod", {})
+                    if reason == "never_dispensed" and period:
+                        issue(
+                            "trial-reason",
+                            path,
+                            "Never-dispensed medication cannot have exposure dates",
+                        )
+                    if (
+                        not period
+                        and reason in {None, "contraindicated", "never_dispensed"}
+                        and outcome == "unknown"
+                    ):
+                        if "duration-days" in ext:
                             issue(
-                                "trial-duration",
-                                path,
-                                "Duration disagrees with ordered start/end dates",
+                                "trial-duration", path, "Exposure duration requires exposure dates"
                             )
-                    except (KeyError, ValueError, TypeError):
-                        issue("trial-dates", path, "Completed trials require full start/end dates")
+                        if (
+                            self.fhir_version == "R4"
+                            and reason in {"contraindicated", "never_dispensed"}
+                            and r["status"] != "not-taken"
+                        ):
+                            issue(
+                                "trial-reason",
+                                path,
+                                "Non-use without exposure requires not-taken status in R4",
+                            )
+                    else:
+                        try:
+                            start, end = (
+                                date.fromisoformat(period["start"]),
+                                date.fromisoformat(period["end"]),
+                            )
+                            days = (end - start).days
+                            duration = ext.get("duration-days", days)
+                            if days < 0 or type(duration) is not int or duration != days:
+                                issue(
+                                    "trial-duration",
+                                    path,
+                                    "Duration disagrees with ordered start/end dates",
+                                )
+                        except (KeyError, ValueError, TypeError):
+                            issue(
+                                "trial-dates",
+                                path,
+                                "Treatment exposure requires full start/end dates",
+                            )
             if kind == "Condition":
                 codes = r.get("code", {}).get("coding", [])
                 if not any(

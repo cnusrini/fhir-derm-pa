@@ -106,6 +106,14 @@ units must be flagged rather than silently accepted or interpreted as satisfied.
 When a policy requires prior treatment, the assessment must consider the treatment
 identity, asserted treatment class, start and end dates, duration and documented
 outcome. Failure, intolerance, success and an unknown outcome must remain distinct.
+The record must distinguish why treatment was stopped or could not be started:
+insufficient response, intolerance, contraindication and non-dispensing/non-use.
+A prescription that was never obtained or started must not count as a treatment
+failure or completed trial. Missing reasons must identify the affected treatment.
+Any short-trial exception or contraindication bypass must be explicitly permitted
+by the selected policy and visible to the reviewer; it must not silently become
+a completed treatment trial. Optional narrative detail must not substitute for
+the documented reason category.
 
 A requirement for multiple treatments must count distinct medications. Duplicate
 records for one medication must not satisfy a multiple-medication requirement.

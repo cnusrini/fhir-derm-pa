@@ -93,6 +93,7 @@ def test_invalid_bundle(tmp_path, command):
 
 def test_not_ready_bundle(tmp_path):
     value = json.loads(Path(CASE).read_text())
+    value["prior_trials"][0].pop("discontinuation_reason", None)
     value["prior_trials"][0]["outcome"] = "success"
     path = tmp_path / "case.json"
     path.write_text(json.dumps(value))
