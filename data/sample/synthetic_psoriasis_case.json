@@ -26,7 +26,8 @@
       "therapy_class": "topical_corticosteroid",
       "start": "2024-10-01",
       "end": "2024-11-15",
-      "outcome": "failure"
+      "outcome": "failure",
+      "discontinuation_reason": "failed"
     }
   ],
   "requested_therapy": {

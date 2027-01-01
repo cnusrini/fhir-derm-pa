@@ -108,14 +108,39 @@ class BundleBuilder:
             statement: dict[str, Any] = {
                 "resourceType": "MedicationStatement",
                 "subject": ref("patient"),
-                "status": "completed" if self.fhir_version == "R4" else "recorded",
-                "effectivePeriod": {"start": trial.start.isoformat(), "end": trial.end.isoformat()},
+                "status": "recorded"
+                if self.fhir_version == "R5"
+                else (
+                    "completed"
+                    if trial.start is not None
+                    else "not-taken"
+                    if trial.discontinuation_reason in {"contraindicated", "never_dispensed"}
+                    else "unknown"
+                ),
                 "extension": [
                     {"url": EXT + "trial-outcome", "valueCode": trial.outcome},
                     {"url": EXT + "therapy-class", "valueCode": trial.therapy_class},
-                    {"url": EXT + "duration-days", "valueInteger": trial.duration_days},
                 ],
             }
+            if trial.start is not None and trial.end is not None:
+                statement["effectivePeriod"] = {
+                    "start": trial.start.isoformat(),
+                    "end": trial.end.isoformat(),
+                }
+                statement["extension"].append(
+                    {"url": EXT + "duration-days", "valueInteger": trial.duration_days}
+                )
+            if trial.discontinuation_reason is not None:
+                statement["extension"].append(
+                    {
+                        "url": EXT + "discontinuation-reason",
+                        "valueCode": trial.discontinuation_reason,
+                    }
+                )
+            if trial.documented_on is not None:
+                statement["dateAsserted"] = trial.documented_on.isoformat()
+            if trial.discontinuation_note is not None:
+                statement["note"] = [{"text": trial.discontinuation_note}]
             if self.fhir_version == "R4":
                 statement["medicationCodeableConcept"] = medication
             else:

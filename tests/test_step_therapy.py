@@ -103,6 +103,7 @@ def test_severity_evidence(case_data, observations, status):
 )
 def test_trial_evidence(case_data, outcome, days, status):
     trial = case_data["prior_trials"][0]
+    trial.pop("discontinuation_reason", None)
     trial["outcome"] = outcome
     trial["start"] = "2024-11-05" if days == 10 else trial["start"]
     engine = single({"kind": "trial", "therapy_class": "topical_corticosteroid", "min_days": 28})

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.1.dev0 — Unreleased
+
+- Issue #13: add coded discontinuation reasons (`failed`, `not_tolerated`,
+  `contraindicated`, `never_dispensed`), optional notes and documentation dates.
+- Keep non-use separate from exposure; never-dispensed medication never satisfies
+  a step. Missing reasons produce medication-specific insufficient-data findings.
+- Add explicit intolerance-duration and contraindication-bypass policy options;
+  defaults do not waive trial duration or permit contraindication bypasses.
+- Preserve legacy coded failure/intolerance inputs by exact, documented migration;
+  contradictory or unsupported codes are invalid. No free-text interpretation.
+- Preserve reasons in R4/R5 extensions and return structured per-medication findings.
+  Notes are omitted from findings and conservative privacy exports.
+- Include all five synthetic pharmacy cases and exercise them in installed-wheel checks.
+
+
 ## 0.1.0 — 2026-12-30
 
 ### Included
