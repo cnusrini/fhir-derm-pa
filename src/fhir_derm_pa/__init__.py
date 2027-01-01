@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Offline dermatology prior-authorization preparation, version 0.1.0."""
+"""Offline dermatology prior-authorization preparation, development version 0.1.1."""
 
 from .anonymizer import anonymize_bundle
 from .builder import BundleBuilder
@@ -9,15 +9,17 @@ from .models import (
     AuditVerdict,
     ClinicalCaseInput,
     DiagnosisEntry,
+    DiscontinuationReason,
     PriorMedicationTrial,
     RequestedTherapy,
     SeverityObservation,
+    TrialFinding,
     ValidationReport,
 )
 from .step_therapy import Policy, PolicyEngine, Rule
 from .validator import RxNormConcept, SemanticValidator
 
-__version__ = "0.1.0"
+__version__ = "0.1.1.dev0"
 __all__ = [
     "AuditVerdict",
     "BundleBuilder",
@@ -25,6 +27,7 @@ __all__ = [
     "ClinicalCaseInput",
     "DermPAError",
     "DiagnosisEntry",
+    "DiscontinuationReason",
     "Policy",
     "PolicyEngine",
     "PolicyError",
@@ -34,6 +37,7 @@ __all__ = [
     "RxNormConcept",
     "SemanticValidator",
     "SeverityObservation",
+    "TrialFinding",
     "ValidationReport",
     "anonymize_bundle",
     "load_example_case",

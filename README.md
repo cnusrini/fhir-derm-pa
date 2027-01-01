@@ -8,7 +8,8 @@ Compile structured dermatology cases into linked **HL7® FHIR® R4/R5 bundles**,
 explicit offline terminology bindings, and evaluate illustrative YAML step-therapy
 readiness rules. Python 3.10–3.12. No runtime network calls or terminology server.
 
-Version **0.1.0** is an initial developer release. Outputs support preparation and
+The latest published release is **0.1.0**. `main` now develops **0.1.1.dev0**;
+new discontinuation features below require the source installation. Outputs support preparation and
 review; they are not payer approvals or treatment recommendations. Claim/Coverage
 examples do not assert Da Vinci PAS profile conformance.
 
@@ -154,6 +155,26 @@ print(verdict.status)
 Expected output: `ready`. Every included case is invented. Example doses and rules
 are test data, not prescribing instructions or a reproduction of a payer policy.
 
+## Coded discontinuation evidence (development)
+
+[Issue #13](https://github.com/cnusrini/fhir-derm-pa/issues/13) adds a first-class
+`PriorMedicationTrial.discontinuation_reason` with `failed`, `not_tolerated`,
+`contraindicated` or `never_dispensed`. Non-use records do not invent exposure
+dates. A never-dispensed prescription never counts as a completed step.
+
+Early intolerance is accepted only when a policy explicitly sets an appropriate
+`intolerance_min_days`; contraindication bypasses require
+`allow_contraindication: true`. A bypass remains distinguishable from a completed
+trial. Missing reasons produce specific findings naming the affected RxNorm
+medication, rather than an unrelated missing-diagnosis finding. Legacy coded
+failure/intolerance inputs have an exact compatibility mapping; prose is never
+interpreted as evidence.
+
+See the [policy guide](https://cnusrini.github.io/fhir-derm-pa/policy_authoring/#coded-discontinuation-evidence-development)
+and [synthetic cases A–E](data/sample/discontinuation_cases.json). These features
+are available from `main` source, while the release-artifact installation above
+continues to install the published v0.1.0.
+
 ## CLI
 
 ```bash
@@ -267,7 +288,8 @@ fhir-derm-pa/
   Trial `max_age_days` is optional and measured from completion to `as_of`;
   both shipped templates use 365 days. Missing distinct trials yield insufficient
   data whether zero or one is supplied; sufficient explicitly nonqualifying records
-  yield not ready.
+  yield not ready. In development, coded non-use never counts, and intolerance or
+  contraindication exceptions require explicit policy settings.
 - The privacy export removes all dates, free text, identifiers and unknown fields,
   and consequently loses readiness evidence. It is **not automatic HIPAA Safe Harbor
   certification**. Human review and an actual-knowledge assessment remain necessary.

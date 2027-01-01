@@ -35,3 +35,8 @@ Coded clinical patterns and rare combinations can still be identifying. The
 software cannot make the required actual-knowledge assessment. Review any export
 before sharing; use only invented records in public fixtures and reports.
 The HL7® FHIR® resource structure alone does not imply privacy compliance.
+
+On development main, discontinuation notes and local reason extensions are also
+dropped. R4 non-use status is retained rather than relabelled as completed.
+R5 `recorded` is not proof of medication exposure. This lossy export must not be
+used as a complete step-therapy history or readiness-preserving audit copy.

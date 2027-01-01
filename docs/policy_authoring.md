@@ -33,7 +33,7 @@ rules:
 | all / any | Nonempty children node IDs | None |
 | diagnosis | system, nonempty codes | None |
 | severity | metric, minimum | max_age_days |
-| trial | therapy_class | min_days (0), min_count (1), outcomes (failure/intolerance), max_age_days |
+| trial | therapy_class | min_days (0), min_count (1), outcomes (failure/intolerance), max_age_days, intolerance_min_days, allow_contraindication (false) |
 
 Unknown fields, incompatible predicates, missing nodes, cycles, unreachable nodes,
 duplicate YAML keys, anchors/aliases and Python object tags are rejected. Files
@@ -86,3 +86,103 @@ Use `PolicyEngine.evaluate(case)` for trusted normalized inputs, or
 `evaluate_bundle(bundle, validator)` to validate imported HL7® FHIR® evidence.
 The shipped psoriasis and atopic dermatitis policies have invented thresholds;
 never use them as a replacement for a payer's reviewed, dated policy.
+
+## Coded discontinuation evidence (development)
+
+Available on source `main` (0.1.1.dev0), after the published v0.1.0 release.
+Reason codes are local library codes, not asserted SNOMED/LOINC equivalences.
+
+| Code | Meaning | Evaluation |
+| --- | --- | --- |
+| `failed` | Actual exposure with insufficient response | Must meet `min_days` and accepted outcomes |
+| `not_tolerated` | Actual exposure ended for intolerance | Uses explicit `intolerance_min_days`, otherwise `min_days` |
+| `contraindicated` | Documented inability to use therapy | Bypasses one medication prerequisite only if `allow_contraindication: true` |
+| `never_dispensed` | Prescribed but not dispensed/started | Never qualifies or counts as exposure, even with zero minimum days |
+| Missing reason and unknown outcome | No reason established | `unknown` finding naming that medication |
+
+A short intolerance trial is not accepted automatically. For example, this
+**invented** rule explicitly accepts early intolerance but no contraindication bypass:
+
+```yaml
+kind: trial
+therapy_class: topical_corticosteroid
+min_days: 28
+intolerance_min_days: 0
+min_count: 1
+outcomes: [failure, intolerance]
+allow_contraindication: false
+max_age_days: 365
+```
+
+For a separately reviewed calcineurin-inhibitor prerequisite, an author can set
+`therapy_class: topical_calcineurin_inhibitor` and `allow_contraindication: true`.
+A contraindication supplies one explicitly reported bypass, not a completed trial
+or an automatic waiver of the whole graph. Distinct medication counting still
+applies. These switches do not establish that any real payer accepts an exception,
+or clinically verify the asserted adverse effect/contraindication.
+
+Both shipped illustrative policies explicitly opt into a zero-day intolerance
+minimum and leave contraindication bypass disabled. The global default retains
+`min_days` for intolerance and disables bypasses. Policy authors must review and
+version any change in these interpretations.
+
+### Dates, notes and compatibility
+
+`start`/`end` are actual exposure dates, supplied together. Failed/intolerant
+trials and known successful legacy outcomes require both dates. A never-dispensed
+record must not have exposure dates. A contraindication or an unknown history
+record may have no exposure dates. No zero-day trial is invented for non-use.
+
+Optional `documented_on` dates the reason assertion. Recency uses trial end for
+actual exposure, and `documented_on` for contraindication/non-use evidence. A
+required but missing recency date yields unknown; dates after case `as_of` are
+invalid. Contraindication records may retain prior exposure dates, but those dates
+do not replace the documentation date used to assess the contraindication's recency.
+
+Optional `discontinuation_note` on normalized inputs is limited to 2,000 characters
+and is carried in FHIR Annotation. Imported notes are structurally checked but
+not copied into readiness facts, parsed into a reason or echoed in findings. The privacy
+projection drops notes and reason extensions; it cannot preserve readiness or
+serve as a complete treatment-history audit. R4 non-use status is retained.
+
+Legacy `outcome: failure` maps exactly to `failed`, and `outcome: intolerance`
+maps exactly to `not_tolerated`. Imported legacy bundles receive a
+`legacy-trial-outcome` warning. `success` is retained as a known nonqualifying
+outcome under the default rules; an explicit legacy success policy still works.
+`unknown` is never promoted to a positive step, even if listed in `outcomes`.
+Conflicting reason/outcome pairs, non-use with invented exposure dates and unknown
+reason codes are invalid. Extending the vocabulary requires a supported code and
+explicit evaluation semantics; arbitrary custom codes are not treated as failure.
+
+### Synthetic acceptance cases and findings
+
+The installed package and repository include `discontinuation_cases.json`. Each
+case overlays the baseline psoriasis example and modifies the illustrative
+`topical` rule through its `rule_options` object.
+
+| Case | Supplied history | Expected verdict |
+| --- | --- | --- |
+| A | Eight weeks, `failed` | `ready`; completed trial |
+| B | One week, `not_tolerated`, explicit short-trial exception | `ready`; 7 days and exception reported |
+| C | `never_dispensed`, no exposure | `insufficient_data`; actual treatment trial missing |
+| D | Calcineurin inhibitor `contraindicated`, explicit bypass allowed | `ready`; zero trials, one bypass |
+| E | Two drugs required; first failed, second reason missing | `insufficient_data`; missing reason names the second medication |
+
+`RuleResult.findings` contains coded findings with RxNorm medication, reason,
+exposure duration (null for non-use), policy minimum, state and finding code. It
+contains no free-text note. Case E includes this finding for the second therapy:
+
+```json
+{
+  "rxnorm": "5492",
+  "discontinuation_reason": null,
+  "duration_days": 56,
+  "minimum_days": null,
+  "state": "unknown",
+  "code": "missing_discontinuation_reason"
+}
+```
+
+A `contraindication_bypass` finding is separate from `qualified_trial` and
+`intolerance_exception`. Never-dispensed and undated non-use records do not count
+as documented completed trial history when assessing shortages.

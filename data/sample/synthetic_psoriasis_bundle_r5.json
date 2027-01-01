@@ -104,10 +104,6 @@
           "reference": "urn:uuid:d8ebe080-f17c-5ce1-b304-cccbb4831c1c"
         },
         "status": "recorded",
-        "effectivePeriod": {
-          "start": "2024-10-01",
-          "end": "2024-11-15"
-        },
         "extension": [
           {
             "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/trial-outcome",
@@ -120,8 +116,16 @@
           {
             "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/duration-days",
             "valueInteger": 45
+          },
+          {
+            "url": "https://cnusrini.github.io/fhir-derm-pa/StructureDefinition/discontinuation-reason",
+            "valueCode": "failed"
           }
         ],
+        "effectivePeriod": {
+          "start": "2024-10-01",
+          "end": "2024-11-15"
+        },
         "medication": {
           "concept": {
             "coding": [
